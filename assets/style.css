@@ -73,9 +73,9 @@ h3{font-weight:650;font-size:1.4rem;line-height:1.2;letter-spacing:-.01em}
 
 /* Experience */
 .about{background:var(--sky)}
-.about-in{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(2rem,6vw,6rem)}
-.portrait{align-self:end;display:flex;justify-content:center}
-.portrait img{display:block;width:min(100%,480px);height:auto}
+.about-in{display:grid;grid-template-columns:250px minmax(0,1fr);gap:clamp(2rem,6vw,6rem)}
+.portrait{align-self:start;padding-top:var(--gap)}
+.portrait img{display:block;width:250px;height:auto;border-radius:18px;margin-bottom:1.25rem}
 .career{padding-block:var(--gap)}
 .career ol{margin-top:clamp(2rem,4vw,3.25rem);display:grid;gap:1.6rem}
 .career li{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:.2rem 1.5rem;align-items:baseline}
@@ -118,8 +118,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:1rem}
   .steps{scroll-margin-top:calc(46svh + 4.5rem)}
   .steps p{font-size:1.1rem;margin-top:.8rem}
   .about-in,.contact-in,.ai dl{grid-template-columns:minmax(0,1fr)}
-  .career{padding-bottom:0}
-  .portrait{order:2}.portrait img{width:min(82%,380px)}
+  .about-in{gap:0}
+  .portrait{display:flex;align-items:center;gap:1.25rem}.portrait img{width:132px;margin:0}
+  .career{padding-top:2.5rem}
   .reel li{width:min(76vw,340px)}
 }
 @media (max-width:600px){
