@@ -3,97 +3,51 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  /* Headline block: each line changes its letter width to fill the block. */
-  const block = $('#block'), handle = $('#handle'), h1 = $('h1', block);
-  const lines = $$('.fit', block), presets = $$('[data-w]', block);
-  const STOPS = [50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150];
-  let table = [], pct = 100, raf = 0;
-
-  // Measure every line once at 100px for each width stop, so dragging needs no layout reads.
-  const measure = () => {
-    table = lines.map(el => {
-      el.style.fontSize = '100px';
-      const row = STOPS.map(s => { el.style.fontStretch = s + '%'; return el.getBoundingClientRect().width / 100; });
-      return row;
-    });
+  /* 3D stack: opens once on load, then the layer you are reading about steps forward. */
+  const stage = $('.stage'), layers = $$('.layer'), steps = $$('.steps article');
+  const small = matchMedia('(max-width: 860px)');
+  const pick = () => {
+    // On phones the stack is pinned above the text, so the reading line sits lower.
+    const line = innerHeight * (small.matches ? 0.72 : 0.6);
+    const now = steps.filter(s => s.getBoundingClientRect().top < line).pop();
+    stage.classList.toggle('focus', !!now);
+    layers.forEach((l, i) => l.classList.toggle('on', !!now && +now.dataset.layer === i));
   };
-  const fit = () => {
-    const full = block.parentElement.clientWidth;
-    const width = full * pct / 100;
-    // Height is set by the full-width layout, then stays put while the letters stretch.
-    const base = Math.min(full / Math.max(...table.map(r => r[7])), innerHeight * 0.24);
-    block.style.width = pct + '%';
-    lines.forEach((el, i) => {
-      const row = table[i], want = width / base;
-      let size = base, stretch;
-      if (want <= row[0]) { stretch = 50; size = width / row[0]; }
-      else if (want >= row[10]) { stretch = 150; size = width / row[10]; }
-      else {
-        const k = row.findIndex(v => v >= want);
-        stretch = STOPS[k - 1] + 10 * (want - row[k - 1]) / (row[k] - row[k - 1]);
-      }
-      el.style.fontSize = size + 'px';
-      el.style.fontStretch = stretch + '%';
-    });
-    handle.setAttribute('aria-valuenow', Math.round(pct));
-    handle.setAttribute('aria-valuetext', Math.round(pct) + '% of the page');
-    presets.forEach(b => b.setAttribute('aria-pressed', Math.abs(b.dataset.w - pct) < 1));
-  };
-  const set = v => { pct = Math.max(40, Math.min(100, v)); fit(); };
-  const glide = (to, ms = 700) => {
-    cancelAnimationFrame(raf);
-    if (calm.matches) return set(to);
-    const from = pct, t0 = performance.now();
-    const step = t => {
-      const p = Math.min(1, Math.max(0, (t - t0) / ms));
-      set(from + (to - from) * (1 - Math.pow(1 - p, 4)));
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-  };
-
-  document.fonts.load('850 100px Anybody').catch(() => {}).then(() => {
-    measure();
-    $('.toolbar').hidden = false;
-    handle.hidden = false;
-    h1.style.fontSize = '1px';
-    h1.style.paddingBottom = '10px';
-    // Reserve the full-width height so the page below does not move.
-    const reserve = () => {
-      const keep = pct; pct = 100; fit();
-      block.parentElement.style.minHeight = '';
-      block.parentElement.style.minHeight = block.offsetHeight + 'px';
-      pct = keep; fit();
-    };
-    reserve();
-    let w = innerWidth;
-    addEventListener('resize', () => { if (innerWidth !== w) { w = innerWidth; reserve(); } });
-    if (!calm.matches && scrollY < 50) { set(42); setTimeout(() => glide(100, 1300), 250); }
-  });
-
-  presets.forEach(b => b.addEventListener('click', () => glide(+b.dataset.w)));
-  handle.addEventListener('pointerdown', e => {
-    cancelAnimationFrame(raf);
-    handle.setPointerCapture(e.pointerId);
-    const x0 = e.clientX, p0 = pct, full = block.parentElement.clientWidth;
-    const move = ev => set(p0 + (ev.clientX - x0) / full * 100);
-    const stop = () => { handle.removeEventListener('pointermove', move); };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('lostpointercapture', stop, { once: true });
-  });
-  handle.addEventListener('keydown', e => {
-    const to = { ArrowLeft: pct - 4, ArrowDown: pct - 4, ArrowRight: pct + 4, ArrowUp: pct + 4, Home: 40, End: 100 }[e.key];
-    if (to === undefined) return;
-    e.preventDefault(); cancelAnimationFrame(raf); set(to);
-  });
-
-  /* Page colour */
-  const swatches = $$('.sw');
-  swatches.forEach(b => b.addEventListener('click', () => {
-    document.documentElement.style.setProperty('--brand', b.dataset.brand);
-    $('meta[name=theme-color]').content = b.dataset.brand;
-    swatches.forEach(s => s.setAttribute('aria-pressed', s === b));
+  let queued = false;
+  const later = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; pick(); }); } };
+  addEventListener('scroll', later, { passive: true });
+  addEventListener('resize', later);
+  pick();
+  if (!calm.matches && scrollY < 50) {
+    stage.classList.add('shut');
+    setTimeout(() => stage.classList.remove('shut'), 450);
+  }
+  layers.forEach((l, i) => l.addEventListener('click', () => {
+    const step = steps.find(s => +s.dataset.layer === i);
+    step.scrollIntoView({ block: small.matches ? 'end' : 'center' });
   }));
+  if (matchMedia('(hover: hover)').matches && !calm.matches) {
+    $('.layers').addEventListener('pointermove', e => {
+      $('.stack').style.setProperty('--turn', (e.clientX / innerWidth - 0.5) * 16 + 'deg');
+    });
+  }
+
+  /* Project reel */
+  const reel = $('#reel'), arrows = $$('.arrows button');
+  const stride = () => reel.children[1].offsetLeft - reel.children[0].offsetLeft;
+  const ends = () => {
+    arrows[0].disabled = reel.scrollLeft < 8;
+    arrows[1].disabled = reel.scrollLeft > reel.scrollWidth - reel.clientWidth - 8;
+  };
+  const go = dir => reel.scrollBy({ left: dir * stride() * (small.matches ? 1 : 2), behavior: calm.matches ? 'auto' : 'smooth' });
+  arrows.forEach(b => b.addEventListener('click', () => go(+b.dataset.dir)));
+  reel.addEventListener('keydown', e => {
+    const dir = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (dir) { e.preventDefault(); go(dir); }
+  });
+  reel.addEventListener('scroll', ends, { passive: true });
+  addEventListener('resize', ends);
+  ends();
 
   /* Local time for the visitor and for Rajkot */
   const tick = () => {
